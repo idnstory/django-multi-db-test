@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  db1:
+    image: postgres:16
+    container_name: django_db1
+    environment:
+      POSTGRES_DB: django_db1
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "1001:5432"
+    volumes:
+      - postgres_data1:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - django_network
+
+  db2:
+    image: postgres:16
+    container_name: django_db2
+    environment:
+      POSTGRES_DB: django_db2
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "1002:5432"
+    volumes:
+      - postgres_data2:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - django_network
+
+  django:
+    build: .
+    container_name: django_app
+    entrypoint: ["/app/docker-entrypoint.sh"]
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "1000:8000"
+    environment:
+      - DB1_NAME=django_db1
+      - DB1_USER=postgres
+      - DB1_PASSWORD=postgres
+      - DB1_HOST=db1
+      - DB1_PORT=5432
+      - DB2_NAME=django_db2
+      - DB2_USER=postgres
+      - DB2_PASSWORD=postgres
+      - DB2_HOST=db2
+      - DB2_PORT=5432
+    depends_on:
+      db1:
+        condition: service_healthy
+      db2:
+        condition: service_healthy
+    networks:
+      - django_network
+
+volumes:
+  postgres_data1:
+  postgres_data2:
+
+networks:
+  django_network:
+    driver: bridge
+
